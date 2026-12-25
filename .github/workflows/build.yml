@@ -1,0 +1,55 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The compiler with which the ROM was tried on the A500 (GCC 15)
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    steps:
+      - name: Install the tools
+        run: |
+          apt-get update
+          apt-get install -y build-essential ca-certificates git python3 gcc-m68k-linux-gnu qemu-user
+      - uses: actions/checkout@v7
+      - name: Choose the version
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/*) echo "VERSION=$GITHUB_REF_NAME" ;;
+            *) echo "VERSION=$(echo "$GITHUB_SHA" | cut -c1-7)" ;;
+          esac >> "$GITHUB_ENV"
+      - run: make dist
+      - run: make test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NuggetLoader
+          path: build/NuggetLoader-*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: NuggetLoader
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" NuggetLoader-*.zip --verify-tag \
+            --title "NuggetLoader ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
