@@ -118,8 +118,8 @@ void test_main(const void *fdt)
 	}
 	bad |= fat_mount(&fs) || !fat_find(&fs, "roms/Kick", &cluster, &size) || !fat_find(&fs, "roms", &cluster, &size) ||
 	       fat_find(&fs, "ROMS/sub folder/LONGNA~1.ROM", &cluster, &size);
-	bad |= !tryboot_write(&cfg.entry[1], (char *)BUFFER);		/* its file is missing */
-	bad |= tryboot_write(&cfg.entry[0], (char *)BUFFER);
+	bad |= !tryboot_write(&cfg.entry[1], SWAP_KEEP, (char *)BUFFER);		/* its file is missing */
+	bad |= tryboot_write(&cfg.entry[0], 2, (char *)BUFFER);
 	last_read((char *)BUFFER, name);
 	bad |= name[0] != 0;
 	last_write((char *)BUFFER, cfg.entry[1].name);

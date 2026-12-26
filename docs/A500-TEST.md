@@ -23,6 +23,10 @@ Install NuggetLoader first, then run the installer of Chicken Linux (or its Upda
 | 10 | An entry with a file that is not there | The reason under the menu, "Choose again" |
 | 11 | Watch the HDMI output: menu, moving bar, countdown | The same text as on the Amiga screen, without delay, black when a ROM starts. Slow: send `nugget.log`, its lines `HDMI:` have the times |
 | 12 | Start an AmigaOS with a graphics card driver (RTG) on HDMI | Its screen opens in the usual sizes. Compare with `initramfs` and the ROM itself |
+| 13 | F1 several times | The line at the bottom goes through no swap, DF1, DF2, DF3; the countdown stops |
+| 14 | F1 to DF1 with a second drive, a boot disk in it, start a Kickstart | The Pi restarts, the Kickstart boots from the external drive; after a restart by software too |
+| 15 | Then Ctrl-Amiga-Amiga | The menu, with the swap of `config.txt` |
+| 16 | `dtoverlay=swap_df0,with_df1` in `config.txt`, switch on | The menu says that DF0 and DF1 are swapped; a ROM starts without a restart of the Pi. F1 to "no swap": DF0 is the internal drive |
 
 ## Start by DMA, without a restart of the Pi
 

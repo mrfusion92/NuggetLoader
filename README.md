@@ -41,6 +41,8 @@ To remove it, put your old `config.txt` and `tryboot.txt` back.
 Move with the cursor keys, a mouse or a joystick in port 2. Return, the left mouse button or fire starts the ROM. Keys 1 to 9 start an
 entry directly. F10 lists every ROM in `roms`, including those without an entry in `nugget.cfg`, and Esc goes back.
 
+F1 swaps DF0 with DF1, DF2 or DF3 for the ROM you start next; see "Swapping DF0" below.
+
 If you restart AmigaOS, the same ROM starts again. Ctrl-Amiga-Amiga and a power cycle return to the menu.
 
 ## nugget.cfg
@@ -76,6 +78,20 @@ at power-on. It compares the result with the original and resets the Amiga. The 
 Entries with `option` or `boot` need new settings, and those are only read when the Pi boots. For these, NuggetLoader writes `tryboot.txt`
 and reboots the Pi. The Pi firmware uses that file for one boot and then goes back to `config.txt`. This takes longer. It is also what
 happens when a direct start fails.
+
+## Swapping DF0
+
+Emu68 can swap DF0 with another drive, for example to boot from an external one. In the menu, F1 goes through the choices: no swap, DF1, DF2,
+DF3. The menu starts with the swap that is active now, normally the one in your `config.txt`.
+
+Emu68 reads this setting only when the Pi boots. If you choose another swap, NuggetLoader therefore starts the ROM through `tryboot.txt`, with
+the swap changed in that copy. If you leave it as it is, the ROM starts directly as usual.
+
+The swap stays when you restart AmigaOS. Ctrl-Amiga-Amiga and a power cycle go back to the one in `config.txt`. F1 has no effect on `boot`
+entries, which have their own settings. It needs Emu68's file `overlays/swap_df0.dtbo` on the card.
+
+To always swap for one ROM, add `option dtoverlay=swap_df0,with_df1` to its entry. It replaces a swap in `config.txt`; a change with F1
+replaces both.
 
 ## Settings for one ROM
 

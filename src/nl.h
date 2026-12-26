@@ -137,13 +137,15 @@ struct config {
 int same_name(const char *a, const char *b);
 void config_parse(struct config *c, const char *text, uint32_t len);
 int config_default(const struct config *c, const char *last);
-int tryboot_text(const struct entry *en, const char *path, const char *text, uint32_t len, char *out);
+#define SWAP_KEEP	-1	/* as in config.txt and the options of the entry; else 0 (no swap) to 3 (DF0 with DF3) */
+int swap_in_text(const char *text, uint32_t len);
+int tryboot_text(const struct entry *en, const char *path, const char *text, uint32_t len, int swap, char *out);
 
 /* tryboot.c: files on the card, start through one restart of the Pi */
 int read_text(const char *name, char *dst);
 int rom_there(const char *path, char out[FAT_PATH_MAX]);
 int rom_size_ok(uint32_t size);
-int tryboot_write(const struct entry *en, char *work);
+int tryboot_write(const struct entry *en, int swap, char *work);
 int tryboot_flag(void);
 void last_read(char *work, char name[ROM_PATH_MAX]);
 void last_write(char *work, const char *name);
@@ -158,7 +160,7 @@ struct rom_file {
 int browse_read(struct rom_file *list);
 
 /* input.c: keyboard, mouse, joystick */
-enum { IN_UP = 1, IN_DOWN, IN_START, IN_BACK, IN_F10, IN_OTHER, IN_DIGIT = 16 };	/* IN_DIGIT + 1 to 9 */
+enum { IN_UP = 1, IN_DOWN, IN_START, IN_BACK, IN_F1, IN_F10, IN_OTHER, IN_DIGIT = 16 };	/* IN_DIGIT + 1 to 9 */
 void input_init(void);
 int input_button_held(void);
 int input_poll(void);

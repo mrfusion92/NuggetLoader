@@ -98,8 +98,8 @@ static int write_file(const char *name, const char *marker, const char *data, ui
 	return 0;
 }
 
-/* TRYBOOT.TXT for the entry; WORK: 2 * TRYBOOT_SIZE bytes. 0 or -1 */
-int tryboot_write(const struct entry *en, char *work)
+/* TRYBOOT.TXT for the entry, with DF0 swapped as in SWAP; WORK: 2 * TRYBOOT_SIZE bytes. 0 or -1 */
+int tryboot_write(const struct entry *en, int swap, char *work)
 {
 	const char *from = en->boot ? en->path : "CONFIG.TXT";
 	char path[FAT_PATH_MAX] = "";
@@ -107,7 +107,7 @@ int tryboot_write(const struct entry *en, char *work)
 
 	if ((!en->boot && rom_there(en->path, path)) || (n = read_text(from, work)) < 0)
 		return -1;
-	if (tryboot_text(en, path, work, n, work + TRYBOOT_SIZE)) {
+	if (tryboot_text(en, path, work, n, swap, work + TRYBOOT_SIZE)) {
 		nl_printf("%s is too long or is no text file\n", from);
 		return -1;
 	}

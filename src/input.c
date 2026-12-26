@@ -74,6 +74,7 @@ static int key(void)
 	case 0x4d: return key_dir = IN_DOWN;
 	case 0x41: case 0x45: case 0x4f: return IN_BACK;	/* Backspace, Esc, left */
 	case 0x40: case 0x43: case 0x44: return IN_START;	/* space, Enter, Return */
+	case 0x50: return IN_F1;
 	case 0x59: return IN_F10;
 	}
 	if (raw >= 0x01 && raw <= 0x09)

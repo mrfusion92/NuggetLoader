@@ -34,6 +34,9 @@ static int roms = -1;			/* how many are there, -1: no folder */
 static const void *fdt;
 static uint32_t periph;
 static int pal, card;
+static int swap_now, swap;		/* the drive that is swapped with DF0, 0: none. Of Emu68 now, and as chosen */
+static const char *swap_note;		/* why F1 does nothing, or a warning */
+static int swap_fixed;
 
 static void wait_frame(void)
 {
@@ -75,7 +78,7 @@ static void start_entry(const struct entry *en)
 		nl_printf("The SD card cannot be read.\n");
 		return;
 	}
-	if (tryboot_write(en, (char *)BUFFER))
+	if (tryboot_write(en, swap == swap_now ? SWAP_KEEP : swap, (char *)BUFFER))
 		return;
 	nl_printf("Restarting the Pi.\n");
 	sdlog_write(periph, 0);
@@ -96,7 +99,7 @@ static void start(const struct entry *en)
 	uint32_t t0;
 	int size, diff;
 
-	if (!card || !rom_mapped_2mb() || en->boot || en->options[0]) {	/* or: another Emu68, or other settings for it */
+	if (!card || !rom_mapped_2mb() || en->boot || en->options[0] || swap != swap_now) {	/* or: another Emu68, or other settings for it */
 		start_entry(en);
 		return;
 	}
@@ -223,6 +226,19 @@ static void move_bar(int at, int top)
 	}
 }
 
+static void draw_swap(void)
+{
+	uint32_t addr, w, h, pitch, depth;
+	const char *how = swap == swap_now ? "" : " (the Pi will restart)";
+
+	screen_info(&addr, &w, &h, &pitch, &depth);
+	if (swap)
+		draw_text(h / 8 - 3, swap == 1 ? "F1: DF0 and DF1 are swapped%s" : swap == 2 ? "F1: DF0 and DF2 are swapped%s" :
+			  "F1: DF0 and DF3 are swapped%s", how, 0);
+	else
+		draw_text(h / 8 - 3, "F1: swap DF0 with another drive. Now: no swap%s", how, 0);
+}
+
 /* Title, list and help on an empty screen; the row for messages */
 static int draw_page(int at, int top)
 {
@@ -236,6 +252,7 @@ static int draw_page(int at, int top)
 	draw_text(LIST_ROW + rows + 2, "%s", in_folder ? "Press RETURN to choose, ESC to go back." : "Press RETURN to choose.", 0);
 	draw_text(h / 8 - 2, "%s", in_folder ? "F10: back.  NuggetLoader " NL_VERSION : roms > 0 ?
 		  "F10: all ROMs in the folder " ROMS_DIR ".  NuggetLoader " NL_VERSION : "NuggetLoader " NL_VERSION, 0);
+	draw_swap();
 	draw_list(at, top);
 	screen_goto(0, LIST_ROW + rows + 5);
 	return LIST_ROW + rows + 5;
@@ -262,6 +279,8 @@ static void __attribute__((noreturn)) menu(void)
 	msg = draw_page(at, top);
 	if (cfg.bad_line)
 		nl_printf("NUGGET.CFG, line %d is not understood and is left out.\n", cfg.bad_line);
+	if (swap_note)
+		nl_printf("%s\n", swap_note);
 	for (;;) {
 		for (k = by_time = 0; !k; ) {
 			if (frames > 0) {
@@ -290,6 +309,17 @@ static void __attribute__((noreturn)) menu(void)
 			at = at ? at - 1 : list_count() - 1;
 		} else if (k == IN_DOWN) {
 			at = at + 1 < list_count() ? at + 1 : 0;
+		}
+		if (k == IN_F1) {
+			if (swap_fixed) {
+				draw_page(at, top);	/* without older messages */
+				screen_goto(0, msg);
+				nl_printf("%s\n", swap_note ? swap_note : "overlays/swap_df0.dtbo of Emu68 is not on the card: no swap.");
+			} else {
+				swap = (swap + 1) & 3;
+				draw_swap();
+			}
+			continue;
 		}
 		if (at < top)
 			top = at;
@@ -345,6 +375,38 @@ static void __attribute__((unused)) add_last(void)
 	cfg.count++;
 }
 
+/*
+ * The swap of DF0 that Emu68 has made at its start, and the one in config.txt. Emu68 is right when they differ, but then
+ * a change in a copy of config.txt may not help. WORK: TRYBOOT_SIZE bytes
+ */
+static void __attribute__((unused)) swap_read(char *work)
+{
+	static const char * const prop[] = { "swap-df0-with-df1", "swap-df0-with-df2", "swap-df0-with-df3" };
+	uint32_t cluster, size;
+	struct fat f;
+	int i, n, text;
+
+	for (i = 0; i < 3; i++)
+		if (fdt_getprop(fdt, "/emu68", prop[i], NULL))
+			swap_now = i + 1;	/* the last one counts, as in Emu68 */
+	swap = swap_now;
+	n = read_text("CONFIG.TXT", work);
+	text = n < 0 ? 0 : swap_in_text(work, n);
+	nl_printf("Swap of DF0: %d in config.txt, %d in Emu68\n", text, swap_now);
+	if (n < 0) {
+		swap_fixed = 1;
+		swap_note = "config.txt cannot be read: no swap of DF0 here.";
+	} else if (fat_mount(&f) || fat_find(&f, "overlays/swap_df0.dtbo", &cluster, &size)) {
+		swap_fixed = 1;
+		swap_note = text ? "config.txt swaps DF0, but overlays/swap_df0.dtbo is not on the card." : NULL;
+	} else if (swap_now && !text) {
+		swap_fixed = 1;
+		swap_note = "The swap of DF0 is not set in config.txt itself: it cannot be changed here.";
+	} else if (swap_now != text) {
+		swap_note = "config.txt has another swap of DF0 than Emu68: is it in a section for another Pi?";
+	}
+}
+
 void nl_exception(uint32_t vector, const uint16_t *frame)
 {
 	console_mask |= CON_SCREEN;
@@ -394,6 +456,9 @@ void __attribute__((noreturn)) nl_main(void)
 		nl_printf("The SD card cannot be read.\n");
 		no_menu();
 	}
+	console_mask &= ~CON_SCREEN;
+	swap_read(work);
+	console_mask |= CON_SCREEN;
 	n = read_text("NUGGET.CFG", work);
 	config_parse(&cfg, work, n < 0 ? 0 : n);	/* without it the folder roms is enough */
 	if (same_name(cfg.def, "last"))

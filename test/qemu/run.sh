@@ -79,7 +79,7 @@ L
 diff "$out/list.want" "$out/list.got" || { echo "FAIL: folder roms"; exit 1; }
 mcopy -n -o -i "$out/sd.img" ::TRYBOOT.TXT "$out/tryboot.got"
 { printf '# NuggetLoader boot file\n# Written at each start, do not edit.\n'
-  printf 'kernel=Emu68\r\n#initramfs old\r\n[pi3]\r\narm_freq=1400\r\n\n[all]\ninitramfs roms/Kickstart-3.2-for-the-A500.rom\n'; } >"$out/tryboot.want"
+  printf 'kernel=Emu68\r\n#initramfs old\r\n[pi3]\r\narm_freq=1400\r\n\n[all]\ndtoverlay=swap_df0,with_df2\ninitramfs roms/Kickstart-3.2-for-the-A500.rom\n'; } >"$out/tryboot.want"
 [ "$(wc -c <"$out/tryboot.got")" = 16384 ] && [ "$(cat "$out/tryboot.got")" = "$(cat "$out/tryboot.want")" ] ||
 	{ echo "FAIL: TRYBOOT.TXT"; diff "$out/tryboot.want" "$out/tryboot.got"; exit 1; }
 mcopy -n -o -i "$out/sd.img" ::NUGGET.LOG "$out/log.got"

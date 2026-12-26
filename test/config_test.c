@@ -49,19 +49,32 @@ int main(void)
 	OK(c.count == MAX_ENTRIES && c.bad_line == MAX_ENTRIES + 1);
 
 	parse("rom r.rom\noption o=1\nboot b");
-	OK(!tryboot_text(&e[0], e[0].path, t, strlen(t), out));
+	OK(!tryboot_text(&e[0], e[0].path, t, strlen(t), SWAP_KEEP, out));
 	OK(!strncmp(out, TRYBOOT_MARKER, strlen(TRYBOOT_MARKER)) && out[TRYBOOT_SIZE - 1] == '\n');
 	OK(strstr(out, "kernel=Emu68\r\n#initramfs a\r\n[pi3]\r\narm_freq=1\n\n[all]\no=1\ninitramfs r.rom\n") != NULL);
-	OK(!tryboot_text(&e[1], e[1].path, "# mark\ninitramfs n\n", 19, out) && strstr(out, "# mark\ninitramfs n\n\n") && !strstr(out, "[all]"));
+	OK(!tryboot_text(&e[1], e[1].path, "# mark\ninitramfs n\n", 19, 2, out) && strstr(out, "# mark\ninitramfs n\n\n") && !strstr(out, "[all]"));
 	memset(big, 'x', sizeof(big));
-	OK(tryboot_text(&e[0], e[0].path, big, sizeof(big), out) < 0);
-	OK(tryboot_text(&e[1], e[1].path, "a\0b", 3, out) < 0);
+	OK(tryboot_text(&e[0], e[0].path, big, sizeof(big), SWAP_KEEP, out) < 0);
+	OK(tryboot_text(&e[1], e[1].path, "a\0b", 3, SWAP_KEEP, out) < 0);
+
+	/* The swap of DF0 */
+	t = "dtoverlay=a\r\n dtoverlay=swap_df0,with_df2\r\ndtparam=x\r\n#dtoverlay=swap_df0,with_df3\ndtoverlay=swap_df0x,with_df3";
+	OK(swap_in_text(t, strlen(t)) == 2 && !swap_in_text("", 0) && !swap_in_text("dtparam=with_df1", 16));
+	OK(swap_in_text("dtoverlay=swap_df0\ndtparam=with_df3", 35) == 3);
+	OK(swap_in_text("dtoverlay=swap_df0,with_df", 26) == 0);
+	parse("rom r\nrom s\noption dtoverlay=swap_df0,with_df1\noption o=1");
+	OK(!tryboot_text(&e[0], "r", t, strlen(t), SWAP_KEEP, out) && strstr(out, "swap_df0,with_df2\r\n") && strstr(out, "[all]\ninitramfs r\n"));
+	OK(!tryboot_text(&e[0], "r", t, strlen(t), 0, out) && strstr(out, "dtoverlay=a\r\ndtoverlay=\ndtparam=x\r\n#dtoverlay=swap_df0,with_df3\n")
+	   && strstr(out, "[all]\ninitramfs r\n"));
+	OK(!tryboot_text(&e[0], "r", t, strlen(t), 3, out) && strstr(out, "[all]\ndtoverlay=swap_df0,with_df3\ninitramfs r\n") && !strstr(out, "with_df2"));
+	OK(!tryboot_text(&e[1], "s", t, strlen(t), SWAP_KEEP, out) && strstr(out, "[all]\ndtoverlay=swap_df0,with_df1\no=1\ninitramfs s\n") && !strstr(out, "with_df2"));
+	OK(!tryboot_text(&e[1], "s", t, strlen(t), 3, out) && strstr(out, "[all]\ndtoverlay=\no=1\ndtoverlay=swap_df0,with_df3\ninitramfs s\n") && !strstr(out, "with_df1"));
 
 	/* Random text of our words: no crash, nothing outside (built with the sanitizers) */
 	srand(1);
 	for (i = 0; i < 20000; i++) {
 		static const char * const w[] = { "rom ", "boot ", "entry ", "option ", "default ", "timeout ", "\n", "\n", "#", " ",
-			"a.rom", "99999999999", "last", "=", "\r\n", "0123456789012345678901234567890123456789012345678901234567890123456789" };
+			"a.rom", "dtoverlay=swap_df0,with_df1", "dtparam=with_df", "=", "\r\n", "0123456789012345678901234567890123456789012345678901234567890123456789" };
 		int n = 0, k = rand() % 60;
 		char *s;
 
@@ -71,7 +84,7 @@ int main(void)
 		memcpy(s, big, n);
 		config_parse(&c, s, n);
 		for (j = 0; j < c.count; j++)
-			if (!e[j].path[0] || !e[j].name[0] || tryboot_text(&e[j], e[j].path, s, n, out))
+			if (!e[j].path[0] || !e[j].name[0] || tryboot_text(&e[j], e[j].path, s, n, i % 5 - 1, out))
 				failed++;
 		if (c.count)
 			k = config_default(&c, "last");
