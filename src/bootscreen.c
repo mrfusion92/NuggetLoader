@@ -14,6 +14,10 @@ static const uint8_t right[] = { 0x20, 0x7c, 0x00, 0xdf, 0xf0, 0x16, 0x08, 0x10,
 /* 47.x: moveq #$60,d1; lsl.l #8,d1; and.l d1,d0; cmpi.l #$6000,d0; beq.s: both buttons in the qualifiers */
 static const uint8_t both[] = { 0x72, 0x60, 0xe1, 0x89, 0xc0, 0x81, 0x0c, 0x80, 0x00, 0x00, 0x60, 0x00, 0x67 };
 
+/* 44.x: the same with d7, but cmpi.l #$6000,d7; seq d1; neg.b d1; ext.w d1 */
+static const uint8_t both_seq[] = { 0x72, 0x60, 0xe1, 0x89, 0xce, 0x81, 0x0c, 0x87, 0x00, 0x00, 0x60, 0x00, 0x57, 0xc1, 0x44, 0x01, 0x48, 0x81 };
+#define SEQ_AT	12
+
 static int same(const uint8_t *p, const uint8_t *q, uint32_t n)
 {
 	while (n && *p == *q) {
@@ -32,7 +36,9 @@ static int branch_ok(const uint8_t *p)
 
 static void open_branch(uint8_t *p)
 {
-	if (p[0] == 0x67) {
+	if (p[0] == 0x57) {
+		p[0] = 0x50;			/* st */
+	} else if (p[0] == 0x67) {
 		p[0] = 0x60;			/* bra.s */
 	} else {
 		p[0] = p[2] = 0x4e;		/* nop, nop */
@@ -74,6 +80,10 @@ int bootscreen_open(uint8_t *rom, uint32_t size)
 				}
 		} else if (p[0] == both[0] && same(p, both, sizeof(both))) {
 			a = p + sizeof(both) - 1;
+			b = NULL;
+			found++;
+		} else if (p[0] == both_seq[0] && same(p, both_seq, sizeof(both_seq))) {
+			a = p + SEQ_AT;
 			b = NULL;
 			found++;
 		}

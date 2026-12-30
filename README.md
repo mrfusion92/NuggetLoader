@@ -102,7 +102,8 @@ Kickstart 2.04 and later have a boot screen, "Boot Menu" or "Early Startup Contr
 start. With F2 in the menu it opens without them. To open it always for one ROM, add the line `bootmenu` to its entry; F2 then turns it off.
 
 NuggetLoader changes the Kickstart in memory for this, not the file. The screen therefore opens again when you restart AmigaOS, until
-Ctrl-Amiga-Amiga or a power cycle. It was tried in an emulator with Kickstart 2.04 (37.175), 3.0 (39.106), 3.1 (40.68) and 47.115. A ROM without
+Ctrl-Amiga-Amiga or a power cycle. It was tried in an emulator with Kickstart 2.04 (37.175), 3.0 (39.106), 3.1 (40.68) and 47.115, and
+with a CaffeineOS ROM (boot menu 44.9). A ROM without
 the screen, or with one that NuggetLoader doesn't find, starts as usual, and `nugget.log` says so.
 
 It doesn't work for entries that restart the Pi, because Emu68 then loads the ROM itself. The menu hides the F2 line for those, also while

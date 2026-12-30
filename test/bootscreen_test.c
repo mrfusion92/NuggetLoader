@@ -18,6 +18,8 @@ static const char k204[] = LEFT "\x66\x00\x00\xda\x4e\x71" RIGHT "\x02\x66\x00\x
 static const char k31[] = LEFT "\x67\x04\x42\x2f\x00\x32" RIGHT "\x0a\x67\x04\x42\x2f\x00\x32";
 static const char k47[] = "\x72\x60\xe1\x89\xc0\x81\x0c\x80\x00\x00\x60\x00\x67\x0e";
 
+static const char k44[] = "\x72\x60\xe1\x89\xce\x81\x0c\x87\x00\x00\x60\x00\x57\xc1\x44\x01\x48\x81";
+
 static uint32_t sum(const uint8_t *p)
 {
 	uint64_t s = 0;
@@ -115,6 +117,11 @@ int main(int argc, char **argv)
 	PUT(ROM_SIZE + 0x3bfc, k47);
 	OK(bootscreen_open(rom, 2 * ROM_SIZE) && rom[ROM_SIZE + 0x3bfc + 12] == 0x60 && sum(rom + ROM_SIZE) == 0xffffffff);
 	OK(changed(0, 2 * ROM_SIZE - 24) == 1);
+
+	fill();
+	PUT(3 * ROM_SIZE + 0x9492, k44);
+	OK(bootscreen_open(rom, 4 * ROM_SIZE) && rom[3 * ROM_SIZE + 0x9492 + 12] == 0x50 && sum(rom + 3 * ROM_SIZE) == 0xffffffff);
+	OK(changed(0, 4 * ROM_SIZE - 24) == 1);
 
 	fill();
 	PUT(0x1000, k47);
