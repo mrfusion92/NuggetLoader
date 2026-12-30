@@ -27,6 +27,8 @@ Install NuggetLoader first, then run the installer of Chicken Linux (or its Upda
 | 14 | F1 to DF1 with a second drive, a boot disk in it, start a Kickstart | The Pi restarts, the Kickstart boots from the external drive; after a restart by software too |
 | 15 | Then Ctrl-Amiga-Amiga | The menu, with the swap of `config.txt` |
 | 16 | `dtoverlay=swap_df0,with_df1` in `config.txt`, switch on | The menu says that DF0 and DF1 are swapped; a ROM starts without a restart of the Pi. F1 to "no swap": DF0 is the internal drive |
+| 17 | F2, then start a Kickstart 2.04 or later | Its boot screen opens without the mouse buttons; after a restart by software too, not after Ctrl-Amiga-Amiga and a start without F2 |
+| 18 | Move the bar to an entry with `option` or `boot`; press F1 on another one | The line for F2 disappears; it comes back with "no swap" |
 
 ## Start by DMA, without a restart of the Pi
 

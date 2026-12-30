@@ -126,6 +126,7 @@ struct entry {
 	char name[NAME_MAX];
 	char path[ROM_PATH_MAX];
 	char options[256];	/* lines for TRYBOOT.TXT */
+	int bootmenu;		/* open the boot screen of the Kickstart */
 	int boot;		/* path is a ready text for TRYBOOT.TXT, not a ROM */
 };
 struct config {
@@ -160,7 +161,7 @@ struct rom_file {
 int browse_read(struct rom_file *list);
 
 /* input.c: keyboard, mouse, joystick */
-enum { IN_UP = 1, IN_DOWN, IN_START, IN_BACK, IN_F1, IN_F10, IN_OTHER, IN_DIGIT = 16 };	/* IN_DIGIT + 1 to 9 */
+enum { IN_UP = 1, IN_DOWN, IN_START, IN_BACK, IN_F1, IN_F2, IN_F10, IN_OTHER, IN_DIGIT = 16 };	/* IN_DIGIT + 1 to 9 */
 void input_init(void);
 int input_button_held(void);
 int input_poll(void);
@@ -174,6 +175,9 @@ int rom_load(const char *path, uint8_t *dst);
 int rom_mapped_2mb(void);
 int rom_swap(const void *fdt, uint32_t periph, const uint8_t *src, uint32_t size, struct rom_go *go);
 void rom_go(const struct rom_go *go);
+
+/* bootscreen.c: the Kickstart opens its boot screen without the mouse buttons */
+int bootscreen_open(uint8_t *rom, uint32_t size);
 
 /* autoconfig.c */
 struct zorro_board {

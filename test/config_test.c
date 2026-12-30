@@ -41,6 +41,10 @@ int main(void)
 	OK(c.timeout == 0 && c.count == 1 && c.bad_line == 5 && !strcmp(e[0].name, "A"));
 	parse("option x\nrom\nboot x\noption y");
 	OK(c.bad_line == 1 && c.count == 1 && !e[0].options[0]);
+	parse("rom a\nbootmenu\r\noption x\nrom b\nrom c\n bootmenu # c\nrom d\nbootmenu 1");
+	OK(c.count == 4 && c.bad_line == 8 && e[0].bootmenu && !e[1].bootmenu && e[2].bootmenu && !e[3].bootmenu);
+	parse("bootmenu\nboot l.txt\nbootmenu");
+	OK(c.count == 1 && c.bad_line == 1 && e[0].boot && !e[0].bootmenu);
 	parse("");
 	OK(!c.count && !c.bad_line);
 	for (i = j = 0; i < 40; i++)
@@ -74,12 +78,12 @@ int main(void)
 	srand(1);
 	for (i = 0; i < 20000; i++) {
 		static const char * const w[] = { "rom ", "boot ", "entry ", "option ", "default ", "timeout ", "\n", "\n", "#", " ",
-			"a.rom", "dtoverlay=swap_df0,with_df1", "dtparam=with_df", "=", "\r\n", "0123456789012345678901234567890123456789012345678901234567890123456789" };
+			"a.rom", "dtoverlay=swap_df0,with_df1", "dtparam=with_df", "bootmenu", "=", "\r\n", "0123456789012345678901234567890123456789012345678901234567890123456789" };
 		int n = 0, k = rand() % 60;
 		char *s;
 
 		while (k--)
-			n += sprintf(big + n, "%s", w[rand() % 16]);
+			n += sprintf(big + n, "%s", w[rand() % 17]);
 		s = malloc(n + 1);
 		memcpy(s, big, n);
 		config_parse(&c, s, n);

@@ -72,8 +72,11 @@ C
 		DISPLAY=$dpy_with python3 "$here/xkey.py" F12 s; sleep 1
 		cp "$(ls "$d"/with/shots/fs-uae-crop-*.png | head -n 1)" "$d/menu.png"
 		[ $port = none ] && fire=Return || fire=Control_R
-		# the folder with F10, a swap of DF0 with F1; its picture; back; from the default to "Usual"
 		k() { for i; do DISPLAY=$dpy_with python3 "$here/xkey.py" "$i"; sleep 0.3; done; }
+		# F2: its line says "yes"; on the entry "Linux", which restarts the Pi, the line is gone
+		shot() { DISPLAY=$dpy_with python3 "$here/xkey.py" F12 s; sleep 1; cp "$(ls -t "$d"/with/shots/fs-uae-crop-*.png | head -n 1)" "$d/$1.png"; }
+		k F2; shot f2; k Up; shot linux
+		# the folder with F10, a swap of DF0 with F1; its picture; back; from the default to "Usual"
 		k F10 Down Down F1
 		DISPLAY=$dpy_with python3 "$here/xkey.py" F12 s; sleep 1
 		cp "$(ls -t "$d"/with/shots/fs-uae-crop-*.png | head -n 1)" "$d/folder.png"

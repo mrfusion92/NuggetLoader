@@ -3,7 +3,7 @@
 #
 #   make                  $(OUT)/nugget.rom and the empty files nugget.log, nugget.sav and tryboot.txt
 #   make dist             all of it in $(OUT)/NuggetLoader-$(VERSION).zip
-#   make test             the SD card driver with a made-up card (needs qemu-user), and NUGGET.CFG
+#   make test             the SD card driver with a made-up card (needs qemu-user), NUGGET.CFG and the boot screen
 #   make test-qemu EMU68=<Emu68.img, raspi64 build> DTB=<bcm2837-rpi-3-b.dtb>     card, DMA and ROM change
 #   make test-fsuae KICKS="<Kickstart files>"                                     start and hand-over
 
@@ -16,7 +16,7 @@ DEFS    ?=
 
 CFLAGS  = -m68040 -Os -ffreestanding -fno-pic -fno-builtin -nostdlib -fno-asynchronous-unwind-tables -fno-common \
           -Wall -Wextra --param=min-pagesize=0 -DNL_BAUD=$(BAUD) -DNL_VERSION='"$(VERSION)"' $(DEFS) -Isrc
-SRCS    = start.S main.c romswap.c tryboot.c config.c browse.c input.c lib.c serial.c screen.c hdmi.c console.c autoconfig.c fdt.c emu68.c sdhost.c fat.c sdlog.c mbox.c
+SRCS    = start.S main.c romswap.c bootscreen.c tryboot.c config.c browse.c input.c lib.c serial.c screen.c hdmi.c console.c autoconfig.c fdt.c emu68.c sdhost.c fat.c sdlog.c mbox.c
 OBJS    = $(patsubst %,$(OUT)/obj/%.o,$(SRCS)) $(OUT)/obj/font_8x8.c.o
 LIBGCC := $(shell $(CROSS)gcc -m68040 -print-libgcc-file-name)
 
@@ -63,6 +63,8 @@ test:
 	@mkdir -p $(OUT)
 	$(CC) -std=gnu17 -g -O1 -fno-builtin -Wall -Wextra -fsanitize=address,undefined -Isrc -o $(OUT)/config_test test/config_test.c src/config.c
 	$(OUT)/config_test
+	$(CC) -std=gnu17 -g -O1 -fno-builtin -Wall -Wextra -fsanitize=address,undefined -Isrc -o $(OUT)/bootscreen_test test/bootscreen_test.c src/bootscreen.c
+	$(OUT)/bootscreen_test
 	test/sdhost.sh
 
 test-qemu:

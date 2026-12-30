@@ -37,6 +37,7 @@ static int pal, card;
 static int swap_now, swap;		/* the drive that is swapped with DF0, 0: none. Of Emu68 now, and as chosen */
 static const char *swap_note;		/* why F1 does nothing, or a warning */
 static int swap_fixed;
+static int boot_screen = -1;		/* F2: open the boot screen of the Kickstart. -1: as in the entry */
 
 static void wait_frame(void)
 {
@@ -57,6 +58,21 @@ static void __attribute__((noreturn)) no_menu(void)
 		__asm__ volatile("stop #0x2700");
 }
 
+/* Does the entry (NULL: a file of the folder roms) start with a restart of the Pi? */
+static int needs_restart(const struct entry *en)
+{
+#ifndef TEST_CFG
+	if (!rom_mapped_2mb())		/* another Emu68 */
+		return 1;
+#endif
+	return (en && (en->boot || en->options[0])) || swap != swap_now;	/* other settings for Emu68 */
+}
+
+static int wants_boot_screen(const struct entry *en)
+{
+	return boot_screen < 0 ? en && en->bootmenu : boot_screen;
+}
+
 /* Comes back only after an error, with the reason on the screen */
 static void start_entry(const struct entry *en)
 {
@@ -66,6 +82,8 @@ static void start_entry(const struct entry *en)
 		nl_printf("Chosen: %s\n", en->path);
 	else
 		nl_printf("Chosen: %s (%s)\n", en->name, en->path);
+	if (!en->boot && wants_boot_screen(en))
+		nl_printf("The boot screen does not open after a restart of the Pi.\n");
 	if (same_name(cfg.def, "last") && card && !same_name(last, key))
 		last_write((char *)BUFFER, key);
 #ifdef TEST_KICK_START		/* FS-UAE: a Kickstart lies at 0xF80000 already (test/fsuae/run.sh) */
@@ -99,7 +117,7 @@ static void start(const struct entry *en)
 	uint32_t t0;
 	int size, diff;
 
-	if (!card || !rom_mapped_2mb() || en->boot || en->options[0] || swap != swap_now) {	/* or: another Emu68, or other settings for it */
+	if (!card || needs_restart(en)) {
 		start_entry(en);
 		return;
 	}
@@ -113,6 +131,9 @@ static void start(const struct entry *en)
 		return;
 	}
 	nl_printf("%u KB read in %u ms\n", size >> 10, (emu68_cntval_lo() - t0) / (emu68_cntfrq() / 1000));
+	if (wants_boot_screen(en))
+		nl_printf(bootscreen_open(ROM_BUFFER, size) ? "The ROM opens its boot screen.\n" :
+			  "No boot screen found in this ROM: it starts as usual.\n");
 	diff = rom_swap(fdt, periph, ROM_BUFFER, size, &go);
 	if (diff) {
 		nl_printf("Start by DMA %s: now with a restart of the Pi.\n", diff < 0 ? "not possible" : "FAILED");
@@ -214,6 +235,27 @@ static void draw_list(int at, int top)
 	draw_line(LIST_ROW + rows, 0, "%s", top + rows < count ? "..." : "", 0);
 }
 
+/* The line for F2; empty when the choice starts with a restart of the Pi, because Emu68 then loads the ROM itself */
+static int drawn_f2;
+
+static int f2_works(int at)
+{
+	return in_folder ? at && !needs_restart(NULL) : !needs_restart(&cfg.entry[at]);
+}
+
+static void draw_f2(int at)
+{
+	uint32_t addr, w, h, pitch, depth;
+	int now = !f2_works(at) ? 0 : wants_boot_screen(in_folder ? NULL : &cfg.entry[at]) ? 2 : 1;
+
+	if (now == drawn_f2)
+		return;
+	drawn_f2 = now;
+	screen_info(&addr, &w, &h, &pitch, &depth);
+	draw_text(h / 8 - 4, "%s", !now ? "" : now == 2 ? "F2: open the boot screen of the Kickstart. Now: yes" :
+		  "F2: open the boot screen of the Kickstart. Now: no", 0);
+}
+
 /* After a move of the bar: only its two lines, unless the list scrolls */
 static void move_bar(int at, int top)
 {
@@ -253,6 +295,8 @@ static int draw_page(int at, int top)
 	draw_text(h / 8 - 2, "%s", in_folder ? "F10: back.  NuggetLoader " NL_VERSION : roms > 0 ?
 		  "F10: all ROMs in the folder " ROMS_DIR ".  NuggetLoader " NL_VERSION : "NuggetLoader " NL_VERSION, 0);
 	draw_swap();
+	drawn_f2 = -1;
+	draw_f2(at);
 	draw_list(at, top);
 	screen_goto(0, LIST_ROW + rows + 5);
 	return LIST_ROW + rows + 5;
@@ -318,7 +362,14 @@ static void __attribute__((noreturn)) menu(void)
 			} else {
 				swap = (swap + 1) & 3;
 				draw_swap();
+				draw_f2(at);
 			}
+			continue;
+		}
+		if (k == IN_F2) {
+			if (f2_works(at))
+				boot_screen = !wants_boot_screen(in_folder ? NULL : &cfg.entry[at]);
+			draw_f2(at);
 			continue;
 		}
 		if (at < top)
@@ -337,6 +388,7 @@ static void __attribute__((noreturn)) menu(void)
 			continue;
 		}
 		move_bar(at, top);
+		draw_f2(at);
 		if (k != IN_START)
 			continue;
 		en = &cfg.entry[at];

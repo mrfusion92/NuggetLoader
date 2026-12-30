@@ -43,6 +43,8 @@ entry directly. F10 lists every ROM in `roms`, including those without an entry 
 
 F1 swaps DF0 with DF1, DF2 or DF3 for the ROM you start next; see "Swapping DF0" below.
 
+F2 makes the Kickstart open its boot screen; see "Boot screen" below.
+
 If you restart AmigaOS, the same ROM starts again. Ctrl-Amiga-Amiga and a power cycle return to the menu.
 
 ## nugget.cfg
@@ -65,6 +67,7 @@ rom roms/diagrom.rom
 | `entry NAME` | Begin a new entry |
 | `rom FILE` | The ROM to start |
 | `option TEXT` | An extra `config.txt` line for this ROM |
+| `bootmenu` | Open the boot screen of this Kickstart |
 | `boot FILE` | Use this file instead of `config.txt`; replaces `rom` |
 
 ## How it works
@@ -92,6 +95,18 @@ entries, which have their own settings. It needs Emu68's file `overlays/swap_df0
 
 To always swap for one ROM, add `option dtoverlay=swap_df0,with_df1` to its entry. It replaces a swap in `config.txt`; a change with F1
 replaces both.
+
+## Boot screen
+
+Kickstart 2.04 and later have a boot screen, "Boot Menu" or "Early Startup Control", that opens when you hold both mouse buttons at the
+start. With F2 in the menu it opens without them. To open it always for one ROM, add the line `bootmenu` to its entry; F2 then turns it off.
+
+NuggetLoader changes the Kickstart in memory for this, not the file. The screen therefore opens again when you restart AmigaOS, until
+Ctrl-Amiga-Amiga or a power cycle. It was tried in an emulator with Kickstart 2.04 (37.175), 3.0 (39.106), 3.1 (40.68) and 47.115. A ROM without
+the screen, or with one that NuggetLoader doesn't find, starts as usual, and `nugget.log` says so.
+
+It doesn't work for entries that restart the Pi, because Emu68 then loads the ROM itself. The menu hides the F2 line for those, also while
+F1 has chosen another swap.
 
 ## Settings for one ROM
 

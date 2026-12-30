@@ -112,6 +112,14 @@ static int parse_line(struct config *c, const char *s, const char *end, int *ope
 		e->options[len + 1] = 0;
 		return 0;
 	}
+	if ((v = after_word(s, end, "bootmenu"))) {
+		while (v < end && (blank(*v) || *v == '\r'))
+			v++;
+		if (v < end || !e || !e->path[0] || e->boot)
+			return -1;
+		e->bootmenu = 1;
+		return 0;
+	}
 	v = after_word(s, end, "rom");
 	if (!v) {
 		v = after_word(s, end, "boot");
