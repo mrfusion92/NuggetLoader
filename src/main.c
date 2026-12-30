@@ -131,9 +131,13 @@ static void start(const struct entry *en)
 		return;
 	}
 	nl_printf("%u KB read in %u ms\n", size >> 10, (emu68_cntval_lo() - t0) / (emu68_cntfrq() / 1000));
-	if (wants_boot_screen(en))
-		nl_printf(bootscreen_open(ROM_BUFFER, size) ? "The ROM opens its boot screen.\n" :
-			  "No boot screen found in this ROM: it starts as usual.\n");
+	if (wants_boot_screen(en)) {
+		uint32_t t1 = emu68_cntval_lo();
+		int found = bootscreen_open(ROM_BUFFER, size);
+
+		nl_printf(found ? "The ROM opens its boot screen (%u us)\n" : "No boot screen found in this ROM: it starts as usual (%u us)\n",
+			  (emu68_cntval_lo() - t1) / (emu68_cntfrq() / 1000000 + 1));
+	}
 	diff = rom_swap(fdt, periph, ROM_BUFFER, size, &go);
 	if (diff) {
 		nl_printf("Start by DMA %s: now with a restart of the Pi.\n", diff < 0 ? "not possible" : "FAILED");

@@ -48,20 +48,40 @@ static void fill(void)
 	}
 }
 
-/* The code at AT, the checksum right again */
-static void put(uint32_t at, const char *code, uint32_t n)
+static void set32(uint8_t *p, uint32_t v)
 {
-	uint8_t *part = rom + at / ROM_SIZE * ROM_SIZE, *p = part + ROM_SIZE - 24;
-	uint32_t i, v;
+	int i;
 
-	memcpy(rom + at, code, n);
-	memset(p, 0, 4);
-	v = ~sum(part);
 	for (i = 0; i < 4; i++)
 		p[i] = v >> (24 - 8 * i);
+}
+
+static void header(uint8_t *kick, uint32_t at, uint32_t skip, uint32_t name, uint32_t init)
+{
+	kick[at] = 0x4a;
+	kick[at + 1] = 0xfc;
+	set32(kick + at + 2, ROM_BASE + at);
+	set32(kick + at + 6, ROM_BASE + skip);
+	set32(kick + at + 14, ROM_BASE + name);
+	set32(kick + at + 22, ROM_BASE + init);
+}
+
+/* In part PART: exec at 0xb6, "bootmenu" at 0x24290 behind it, with the code AT bytes after its start; a good checksum */
+static void put(int part, uint32_t at, const char *code, uint32_t n)
+{
+	uint8_t *kick = rom + part * ROM_SIZE;
+
+	header(kick, 0xb6, 0x24280, 0x100, 0x200);
+	memcpy(kick + 0x100, "exec.library", 13);
+	header(kick, 0x24290, 0x26000, 0x24300, 0x25000);
+	memcpy(kick + 0x24300, "bootmenu", 9);
+	memcpy(kick + 0x25000 + at, code, n);
+	memset(kick + ROM_SIZE - 24, 0, 4);
+	set32(kick + ROM_SIZE - 24, ~sum(kick));
 	memcpy(old, rom, sizeof(rom));
 }
-#define PUT(at, code) put(at, code, sizeof(code) - 1)
+#define PUT(part, at, code) put(part, at, code, sizeof(code) - 1)
+#define CODE(part) (rom + (part) * ROM_SIZE + 0x25000)
 
 static int changed(uint32_t from, uint32_t to)
 {
@@ -98,45 +118,45 @@ int main(int argc, char **argv)
 
 	fill();
 	memcpy(old, rom, sizeof(rom));
-	OK(!bootscreen_open(rom, ROM_SIZE) && !changed(0, sizeof(rom)));	/* 1.3, DiagROM */
+	OK(!bootscreen_open(rom, ROM_SIZE) && !changed(0, sizeof(rom)));	/* no modules: DiagROM */
 
-	PUT(0x6458, k204);
-	OK(bootscreen_open(rom, ROM_SIZE) && sum(rom) == 0xffffffff);
-	OK(!memcmp(rom + 0x6458 + 10, "\x4e\x71\x4e\x71", 4) && !memcmp(rom + 0x6458 + 26, "\x4e\x71\x4e\x71", 4));
-	OK(changed(0, ROM_SIZE - 24) == 8);
+	PUT(0, 0x4c, k204);
+	OK(bootscreen_open(rom, ROM_SIZE) && sum(rom) == 0xffffffff && changed(0, ROM_SIZE - 24) == 8);
+	OK(!memcmp(CODE(0) + 0x4c + 10, "\x4e\x71\x4e\x71", 4) && !memcmp(CODE(0) + 0x4c + 26, "\x4e\x71\x4e\x71", 4));
 	memcpy(old, rom, sizeof(rom));
 	OK(!bootscreen_open(rom, ROM_SIZE) && !changed(0, sizeof(rom)));	/* a second time */
 
 	fill();
-	PUT(3 * ROM_SIZE + 0x4264, k31);	/* 2 MB: only the last part changes */
+	PUT(3, 0x42, k31);			/* 2 MB: only the last part changes */
 	OK(bootscreen_open(rom, 4 * ROM_SIZE) && sum(rom + 3 * ROM_SIZE) == 0xffffffff && !changed(0, 3 * ROM_SIZE));
-	OK(rom[3 * ROM_SIZE + 0x4264 + 10] == 0x60 && rom[3 * ROM_SIZE + 0x4264 + 26] == 0x60);
-	OK(changed(3 * ROM_SIZE, 4 * ROM_SIZE - 24) == 2);
+	OK(CODE(3)[0x42 + 10] == 0x60 && CODE(3)[0x42 + 26] == 0x60 && changed(3 * ROM_SIZE, 4 * ROM_SIZE - 24) == 2);
 
 	fill();
-	PUT(ROM_SIZE + 0x3bfc, k47);
-	OK(bootscreen_open(rom, 2 * ROM_SIZE) && rom[ROM_SIZE + 0x3bfc + 12] == 0x60 && sum(rom + ROM_SIZE) == 0xffffffff);
+	PUT(1, 0xfa, k47);
+	OK(bootscreen_open(rom, 2 * ROM_SIZE) && CODE(1)[0xfa + 12] == 0x60 && sum(rom + ROM_SIZE) == 0xffffffff);
 	OK(changed(0, 2 * ROM_SIZE - 24) == 1);
 
 	fill();
-	PUT(3 * ROM_SIZE + 0x9492, k44);
-	OK(bootscreen_open(rom, 4 * ROM_SIZE) && rom[3 * ROM_SIZE + 0x9492 + 12] == 0x50 && sum(rom + 3 * ROM_SIZE) == 0xffffffff);
+	PUT(3, 0xca, k44);
+	OK(bootscreen_open(rom, 4 * ROM_SIZE) && CODE(3)[0xca + 12] == 0x50 && sum(rom + 3 * ROM_SIZE) == 0xffffffff);
 	OK(changed(0, 4 * ROM_SIZE - 24) == 1);
 
 	fill();
-	PUT(0x1000, k47);
-	PUT(0x2000, k31);			/* two places: which one? */
+	PUT(0, 0x1000, k31);			/* not at the start of the module */
 	OK(!bootscreen_open(rom, ROM_SIZE) && !changed(0, sizeof(rom)));
 
 	fill();
-	put(0x1000, k31, 16);			/* the left button alone */
+	put(0, 0x42, k31, 16);			/* the left button alone */
 	OK(!bootscreen_open(rom, ROM_SIZE) && !changed(0, sizeof(rom)));
 
 	fill();
-	PUT(0x1000, k31);
-	rom[0x3000] ^= 1;			/* no valid checksum before: left alone */
-	memcpy(old, rom, sizeof(rom));
-	OK(bootscreen_open(rom, ROM_SIZE) && !changed(ROM_SIZE - 24, ROM_SIZE));
+	PUT(0, 0x42, k31);			/* headers that point outside */
+	set32(rom + 0xb6 + 6, 0xffffffff);
+	set32(rom + 0xb6 + 14, 0);
+	OK(!bootscreen_open(rom, ROM_SIZE));
+	PUT(0, 0x42, k31);
+	set32(rom + 0x24290 + 22, 0x00fffffe);
+	OK(!bootscreen_open(rom, ROM_SIZE));
 
 	printf("boot screen: %d checks, %d failed\n", checks, failed);
 	return !!failed;
