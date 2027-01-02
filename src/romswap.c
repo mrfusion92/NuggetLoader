@@ -194,7 +194,8 @@ int rom_swap(const void *fdt, uint32_t periph, const uint8_t *src, uint32_t size
 	bus_src = fdt_translate(fdt, "/soc", "dma-ranges", (uint32_t)src, 0, 0);
 	bus_cb = fdt_translate(fdt, "/soc", "dma-ranges", (uint32_t)cb, 0, 0);
 	for (i = k = 0; i < parts; i++) {
-		bus[i] = fdt_translate(fdt, "/soc", "dma-ranges", dst[i], 0, 0);
+		/* from SRC: since 31/12/2026 Emu68 lists only the fast RAM in dma-ranges, not the ROM below it */
+		bus[i] = bus_src ? bus_src + (dst[i] - (uint32_t)src) : 0;
 		k |= !bus[i];
 	}
 	mask = fdt_getprop_u32(fdt, "/soc/dma-controller", "brcm,dma-channel-mask", 0) & 0x35;
